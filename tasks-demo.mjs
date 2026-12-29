@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -8,9 +8,14 @@ import { connect } from './wire.mjs'
 const home = mkdtempSync(join(tmpdir(), 'postbox-tasks-'))
 const log = (...args) => console.log(...args)
 const trace = process.argv.includes('--wire') ? (role, packet) => log(role, JSON.stringify(packet)) : undefined
+writeFileSync(join(home, 'forms.json'), JSON.stringify({ 'Stable or preview?': ['Stable', 'Preview'] }))
 const editor = connect(home, 'client', 'editor', trace)
 const reviewer = connect(home, 'worker', 'reviewer', trace)
 try {
+  const sender = await editor.rpc('server/discover')
+  const worker = await reviewer.rpc('server/discover')
+  assert.ok(sender.capabilities.extensions['io.modelcontextprotocol/tasks'])
+  assert.ok(worker.capabilities.extensions['io.modelcontextprotocol/events'])
   const { cursor, nextPollMs } = await reviewer.poll()
   const message = 'Check this release note: Pinecone 2.4 ships Friday at 11:30 UTC.'
   const { taskId, pollIntervalMs } = await editor.tool('send_request', { recipient: 'reviewer', message })

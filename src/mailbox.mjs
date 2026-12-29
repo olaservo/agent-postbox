@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { join, isAbsolute } from 'node:path'
 import { z } from 'zod'
 
+export const callsPerMinute = 120
 export const name = z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/)
 const message = z.string().trim().min(1).max(8000)
 const id = z.uuid()
@@ -46,6 +47,16 @@ export function mailbox(folder = process.env.POSTBOX_HOME ?? join(homedir(), '.a
       id TEXT PRIMARY KEY, thread TEXT NOT NULL UNIQUE REFERENCES threads(id),
       forms INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS task_forms (
+      task TEXT PRIMARY KEY REFERENCES tasks(id), questions TEXT NOT NULL,
+      after_seq INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS limits (
+      role TEXT, actor TEXT, minute INTEGER, calls INTEGER, PRIMARY KEY(role,actor)
+    );
+    CREATE TABLE IF NOT EXISTS mailbox_info (
+      singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS events (
       seq INTEGER PRIMARY KEY, thread TEXT NOT NULL REFERENCES threads(id),
       kind TEXT NOT NULL, message TEXT NOT NULL, at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -65,6 +76,24 @@ export function mailbox(folder = process.env.POSTBOX_HOME ?? join(homedir(), '.a
       throw error
     }
   }
+  // Upgrade existing mailboxes once. Keep completed tasks and answered forms
+  // intact. An outstanding free-text question moves to ordinary mail.
+  const info = db.prepare('SELECT id FROM mailbox_info')
+  if (!info.get()) atomic(() => {
+    if (info.get()) return
+    db.prepare('INSERT INTO mailbox_info VALUES (1,?)').run(randomUUID())
+    db.exec(`
+      INSERT INTO task_forms(task, questions, after_seq)
+      SELECT k.id, '{}', max(e.seq) - (t.status='waiting')
+      FROM tasks k JOIN threads t ON t.id=k.thread JOIN events e ON e.thread=t.id
+      WHERE k.forms=1 GROUP BY k.id`)
+  })
+  const count = db.prepare(`
+    INSERT INTO limits VALUES (?, ?, unixepoch()/60, 1)
+    ON CONFLICT(role,actor) DO UPDATE SET minute=excluded.minute,
+      calls=CASE WHEN minute=excluded.minute THEN calls+1 ELSE 1 END
+    WHERE minute<>excluded.minute OR calls<${callsPerMinute}`)
+  const allowCall = (role, actor) => count.run(role, actor).changes === 1
   const event = db.prepare('INSERT INTO events(thread,kind,message) VALUES (?,?,?)')
   const events = db.prepare('SELECT seq,kind,message,at FROM events WHERE thread=? AND seq>? ORDER BY seq LIMIT 51')
   function tools(role, actor) {
@@ -110,7 +139,7 @@ export function mailbox(folder = process.env.POSTBOX_HOME ?? join(homedir(), '.a
       inbox: list,
       read_request: read,
       post_progress: { description: 'Share a progress update.', schema: note, run: change('progress') },
-      ask_question: { description: 'Pause until the sender answers one question.', schema: note, run: change('question') },
+      ask_question: { description: 'Ask one non-sensitive question. Use the exact configured wording for a choice form. Never ask for secrets.', schema: note, run: change('question') },
       reply: { description: 'Send the final reply and close this request.', schema: note, run: change('reply') }
     }
     return {
@@ -136,7 +165,7 @@ export function mailbox(folder = process.env.POSTBOX_HOME ?? join(homedir(), '.a
       answer_question: { description: 'Answer a pending question and reopen the request.', schema: note, run: change('answer') }
     }
   }
-  return { db, atomic, tools, close: () => db.close() }
+  return { db, folder, mailboxId: info.get().id, atomic, allowCall, tools, close: () => db.close() }
 }
 
 export function call(tools, key, input) {
