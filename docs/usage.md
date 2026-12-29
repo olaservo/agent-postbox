@@ -2,6 +2,23 @@
 
 Follow the [quick start](../README.md#quick-start) first. Run the commands below from the repository root.
 
+## Follow one request
+
+`npm run demo` uses the [scripted clients](../tasks-demo.mjs) with [stdio](../wire.mjs). The editor and reviewer connect to separate processes that share one database. Add `-- --wire` to inspect each exchange. Use `npm run demo:mailbox` for the original mailbox example.
+
+| Step | Editor | Reviewer |
+| --- | --- | --- |
+| Start | Calls `send_request` and receives a task ID | Gets a `postbox.inbox` event and calls `read_request` with the thread ID |
+| Check | Sees `working` and a message via `tasks/get` | Calls `post_progress` |
+| Clarify | Sees `input_required` with a form and sends its answer via `tasks/update` | Calls `ask_question`, then gets an answer event |
+| Finish | Receives the final tool result via `tasks/get` on the original task | Reads the answer and calls `reply` |
+
+The [Tasks extension](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks) tracks the sender’s call. Postbox stores the conversation and routes mail. Task IDs and thread IDs serve different purposes. A sender can resume a task after reconnecting if it kept the task ID and uses the same name and database.
+
+- Without Tasks, or with `queueOnly: true`, the sender gets a thread receipt immediately. Use `check_reply` later. This also works if the reviewer is offline or the host has a short timeout.
+- With Tasks but no form support, the first question completes the call with a `waiting` result. Continue the thread with `answer_question` and `check_reply`. The completed task keeps its original result.
+- Declining or cancelling the form, or calling `tasks/cancel` on an active task, closes the thread. A completed reply stays final. Postbox cannot stop other processes or undo work.
+
 ## Exchange messages in a terminal
 
 Try the following commands in PowerShell or a POSIX shell. Replace ID with the returned thread ID.
@@ -24,7 +41,7 @@ codex plugin add agent-postbox@postbox-local
 codex plugin list
 ```
 
-Start a fresh chat and ask “Use Postbox to ask reviewer which section needs work.” The plugin queues the request and returns an ID. A worker must separately check its inbox. The plugin never starts an agent, runs a shell command from a message or polls in the background.
+Start a fresh chat and ask “Use Postbox to leave a request for reviewer to check the install section. Queue it for later.” Ask the reviewer to check its inbox in a separate session. For a live exchange, connect the reviewer first and ask the sender to wait for the answer. The host controls task support and timeouts.
 
 To remove the plugin, run `codex plugin remove agent-postbox@postbox-local` and `codex plugin marketplace remove postbox-local`. Removing the plugin leaves your data intact.
 
@@ -50,7 +67,28 @@ Ask the reviewer to check `inbox`, call `read_request` for a thread and use the 
 | answer_question | ask_question | A question pauses the thread until the sender answers |
 | check_reply | reply | A final response closes the thread |
 
-Every message tool takes `id` and `message` except `send_request`, which takes `recipient`, `message` and an optional retry `token`. Reuse a token only for the same request from the same sender. Message text is limited to 8,000 characters. List tools take an optional offset and return up to 25 rows. History tools take an id and an optional after sequence number. When `more` is true, pass the last `seq` as `after`. Reads never consume replies.
+Every message tool takes `id` and `message` except `send_request`, which takes `recipient`, `message` and optional `queueOnly` and an optional retry `token`. Reuse a token only for the same request from the same sender. Message text is limited to 8,000 characters. List tools take an optional offset and return up to 25 rows. History tools take an id and an optional after sequence number. When `more` is true, pass the last `seq` as `after`. Reads never consume replies.
+
+## Wake a connected reviewer
+
+Postbox exposes the [Events extension](https://modelcontextprotocol.io/extensions/events/overview) over stdio. Discover `postbox.inbox` with `events/list`. The demo uses `events/poll`. A host can also keep `events/stream` open for push delivery. No webhook or relay is required.
+
+With [fast-agent](https://fast-agent.ai/mcp/events/), add this worker to your project configuration and substitute an absolute path. Start the interactive live interface with this server enabled.
+
+```yaml
+mcp:
+  servers:
+    postbox:
+      command: node
+      args: ["/absolute/path/to/agent-postbox/src/server.mjs", "worker", "reviewer"]
+      events:
+        - name: postbox.inbox
+          wake: true
+```
+
+Check the subscription with `/events`. Give the reviewer a specific job and instruct it to read the thread, handle only open requests in scope, and wait after asking a question. Enabling wake can use model quota. Postbox never starts a stopped agent.
+
+Workers receive request and answer events. Senders receive question and reply events. Each payload contains only `id` and `kind`. Progress is available through Tasks and thread history. A null cursor starts at the current end, so subscribe first and check `inbox` for earlier mail. Save the returned cursor to resume and deduplicate by event ID. Always read the thread before acting on a replay.
 
 ## Optional extension to a second computer
 

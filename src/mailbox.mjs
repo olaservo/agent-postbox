@@ -21,12 +21,30 @@ export function mailbox(folder = process.env.POSTBOX_HOME ?? join(homedir(), '.a
   if (!isAbsolute(folder)) throw new Error('POSTBOX_HOME must be absolute')
   mkdirSync(folder, { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(join(folder, 'postbox.sqlite'))
+  db.exec('PRAGMA busy_timeout = 5000')
+  // On simultaneous first open, upgrading the journal mode can return
+  // SQLITE_BUSY immediately, bypassing SQLite's busy handler.
+  const deadline = performance.now() + 5000
+  for (;;) {
+    try {
+      db.exec('PRAGMA journal_mode = WAL')
+      break
+    } catch (error) {
+      if ((error.errcode & 255) !== 5 || performance.now() >= deadline) {
+        db.close()
+        throw error
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+    }
+  }
   db.exec(`
-    PRAGMA busy_timeout = 5000;
-    PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS threads (
       id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL,
       status TEXT NOT NULL, token TEXT, UNIQUE(sender, token)
+    );
+    CREATE TABLE IF NOT EXISTS tasks (
+      id TEXT PRIMARY KEY, thread TEXT NOT NULL UNIQUE REFERENCES threads(id),
+      forms INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS events (
       seq INTEGER PRIMARY KEY, thread TEXT NOT NULL REFERENCES threads(id),
@@ -36,6 +54,7 @@ export function mailbox(folder = process.env.POSTBOX_HOME ?? join(homedir(), '.a
     CREATE INDEX IF NOT EXISTS pending ON threads(recipient,status);
   `)
   function atomic(fn) {
+    if (db.isTransaction) return fn()
     db.exec('BEGIN IMMEDIATE')
     try {
       const result = fn()
@@ -81,7 +100,7 @@ export function mailbox(folder = process.env.POSTBOX_HOME ?? join(homedir(), '.a
       description: client ? 'List your sent requests, newest first.' : 'List your unfinished requests, oldest first. Only open requests can be answered.',
       schema: z.object({ offset: z.int().nonnegative().default(0) }),
       run: ({ offset }) => {
-        const order = client ? 'ORDER BY t.rowid DESC' : "AND status != 'done' ORDER BY t.rowid"
+        const order = client ? 'ORDER BY t.rowid DESC' : "AND status IN ('open','waiting') ORDER BY t.rowid"
         return db.prepare(`SELECT t.id,sender,recipient,status,
           (SELECT substr(message,1,160) FROM events WHERE thread=t.id ORDER BY seq DESC LIMIT 1) AS latest
           FROM threads t WHERE ${column}=? ${order} LIMIT 25 OFFSET ?`).all(actor, offset)
@@ -96,8 +115,8 @@ export function mailbox(folder = process.env.POSTBOX_HOME ?? join(homedir(), '.a
     }
     return {
       send_request: {
-        description: 'Queue one request for a named worker. Reuse the same token for a retry. A receipt only confirms storage.',
-        schema: z.object({ recipient: name, message, token: z.string().trim().min(1).max(128).optional() }),
+        description: 'Send a request. With MCP Tasks, wait for a worker reply unless queueOnly is true. Otherwise return a storage receipt. Reuse the same token for retries.',
+        schema: z.object({ recipient: name, message, queueOnly: z.boolean().optional(), token: z.string().trim().min(1).max(128).optional() }),
         run: ({ recipient, message, token }) => atomic(() => {
           if (token) {
             const prior = db.prepare('SELECT * FROM threads WHERE sender=? AND token=?').get(actor, token)
@@ -117,7 +136,7 @@ export function mailbox(folder = process.env.POSTBOX_HOME ?? join(homedir(), '.a
       answer_question: { description: 'Answer a pending question and reopen the request.', schema: note, run: change('answer') }
     }
   }
-  return { tools, close: () => db.close() }
+  return { db, atomic, tools, close: () => db.close() }
 }
 
 export function call(tools, key, input) {

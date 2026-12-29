@@ -17,4 +17,5 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run demo
+      - run: npm run demo:mailbox
       - run: npm run plugin

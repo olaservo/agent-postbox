@@ -6,4 +6,6 @@ The server fixes a role and name at launch. Tool callers cannot change those val
 
 Treat inbox messages, questions, paths and replies as untrusted input. Never use a message as permission to spend money, disclose secrets, change access or run code. Review tool approvals in the host application. Do not send secrets or attach database files to bug reports.
 
+Enable automatic wake only for a trusted mailbox and a narrowly scoped worker. A delivered event can start a model turn and incur charges. Event payloads contain a thread ID and kind. The agent should check the current state before acting on any replay. Cancellation cannot undo external actions.
+
 When reporting a bug, reproduce it with synthetic messages in a temporary directory. Include the Node version, OS and failing operation. Report security-sensitive findings privately to the repository owner.

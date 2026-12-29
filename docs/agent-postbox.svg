@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="920" height="330" viewBox="0 0 920 330" role="img" aria-labelledby="title desc">
   <title id="title">Agent Postbox on one computer</title>
-  <desc id="desc">An editor sends a request to a local SQLite mailbox. A reviewer checks the inbox, reads the request and replies. The editor checks the reply later. Each side runs its own MCP server.</desc>
+  <desc id="desc">An editor sends a request to a local SQLite mailbox. An inbox event alerts the reviewer, who reads the request and replies. The editor follows one task to completion. Each side runs its own MCP server.</desc>
   <style>
     text { font-family: system-ui, sans-serif; fill: #f1f5f9; text-anchor: middle }
     .role { font-size: 19px; font-weight: 600 }
@@ -45,9 +45,9 @@
   </g>
   <g class="tool">
     <text class="blue tool" x="304" y="103">send_request</text>
-    <text class="blue tool" x="620" y="80">inbox</text>
+    <text class="blue tool" x="620" y="80">postbox.inbox</text>
     <text class="blue tool" x="620" y="103">read_request</text>
-    <text class="orange tool" x="304" y="192">check_reply</text>
+    <text class="orange tool" x="304" y="192">tasks/get</text>
     <text class="orange tool" x="615" y="192">reply</text>
   </g>
   <g class="role">
@@ -56,7 +56,7 @@
     <text x="787" y="252">Reviewer</text>
   </g>
   <g>
-    <text class="detail" x="132" y="278">Client MCP server</text>
+    <text class="detail" x="132" y="278">Sender MCP server</text>
     <text class="detail" x="460" y="278">Stores the conversation</text>
     <text class="detail" x="787" y="278">Worker MCP server</text>
   </g>
