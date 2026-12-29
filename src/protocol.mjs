@@ -1,11 +1,13 @@
-import { MissingRequiredClientCapabilityError, ProtocolError } from '@modelcontextprotocol/server'
+import {
+  CLIENT_CAPABILITIES_META_KEY as capabilities,
+  PROTOCOL_VERSION_META_KEY as version,
+  MissingRequiredClientCapabilityError,
+  ProtocolError
+} from '@modelcontextprotocol/server'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { TASKS_EXTENSION_ID } from '@modelcontextprotocol/server/ext/tasks'
 import { callsPerMinute } from './mailbox.mjs'
-import { supportsForms } from './extensions.mjs'
-
-const version = 'io.modelcontextprotocol/protocolVersion'
-const capabilities = 'io.modelcontextprotocol/clientCapabilities'
+import { supportsForms } from './forms.mjs'
 
 // The SDK handles subscriptions before routing requests to middleware.
 // Keep framing, cancellation and the legacy initialize handshake in the SDK.

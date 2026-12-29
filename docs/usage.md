@@ -16,8 +16,23 @@ Follow the [quick start](../README.md#quick-start) first. Run the commands below
 The [Tasks extension](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks) tracks the sender’s call. Postbox stores the conversation and routes mail. Task IDs and thread IDs serve different purposes. A sender can resume a task after reconnecting if it kept the task ID and uses the same name and database.
 
 - Without Tasks, or with `queueOnly: true`, the sender gets a thread receipt immediately. Use `check_reply` later. This also works if the reviewer is offline or the host has a short timeout.
-- With Tasks but no form support, the first question completes the call with a `waiting` result. Continue the thread with `answer_question` and `check_reply`. The completed task keeps its original result.
+- If a question has no matching form or the client lacks form support, that question completes the call with a `waiting` result. Continue the thread with `answer_question` and `check_reply`. The completed task keeps its original result.
 - Declining or cancelling the form, or calling `tasks/cancel` on an active task, closes the thread. A completed reply stays final. Postbox cannot stop other processes or undo work.
+
+## Choose which questions get forms
+
+By default, questions come back as ordinary messages. To offer a choice on the same task, put `forms.json` beside `postbox.sqlite` before starting the sender. The demo does this in a temporary directory.
+
+```json
+{
+  "Stable or preview?": ["Stable", "Preview"],
+  "Which region?": ["Europe", "Americas"]
+}
+```
+
+Give the worker the exact question wording to use with `ask_question`. Only the listed choices are accepted through `tasks/update`. Each task keeps its original list across restarts. A client that reconnects without form support can resume a pending form later with a compatible client.
+
+Use non-sensitive questions only. Keep the file private and restart the sender after editing it. On upgrade, existing pending free-text forms move to ordinary mail. Finished tasks keep their results.
 
 ## Exchange messages in a terminal
 
@@ -67,7 +82,9 @@ Ask the reviewer to check `inbox`, call `read_request` for a thread and use the 
 | answer_question | ask_question | A question pauses the thread until the sender answers |
 | check_reply | reply | A final response closes the thread |
 
-Every message tool takes `id` and `message` except `send_request`, which takes `recipient`, `message` and optional `queueOnly` and an optional retry `token`. Reuse a token only for the same request from the same sender. Message text is limited to 8,000 characters. List tools take an optional offset and return up to 25 rows. History tools take an id and an optional after sequence number. When `more` is true, pass the last `seq` as `after`. Reads never consume replies.
+- `send_request` takes `recipient` and `message`. Set `queueOnly` for a receipt or reuse a `token` to retry the same request from the same sender.
+- Other message tools take `id` and `message`. Messages can contain up to 8,000 characters.
+- List tools take an optional `offset` and return up to 25 rows. History tools take `id` and an optional `after`. When `more` is true, pass the last `seq` as `after`. Reading keeps the reply in the mailbox.
 
 ## Wake a connected reviewer
 
@@ -88,7 +105,7 @@ mcp:
 
 Check the subscription with `/events`. Give the reviewer a specific job and instruct it to read the thread, handle only open requests in scope, and wait after asking a question. Enabling wake can use model quota. Postbox never starts a stopped agent.
 
-Workers receive request and answer events. Senders receive question and reply events. Each payload contains only `id` and `kind`. Progress is available through Tasks and thread history. A null cursor starts at the current end, so subscribe first and check `inbox` for earlier mail. Save the returned cursor to resume and deduplicate by event ID. Always read the thread before acting on a replay.
+Workers receive request and answer events. Senders receive question and reply events. Each payload contains only `id` and `kind`. Progress is available through Tasks and thread history. A null cursor starts at the current end, so subscribe first and check `inbox` for earlier mail. Save the cursor and deduplicate by event ID. If the server reports `truncated: true`, rescan `inbox` or `list_requests` for missed mail. Always read the thread before acting on a replay.
 
 ## Optional extension to a second computer
 
@@ -100,7 +117,9 @@ The [SSH guide](../SSH.md) covers the setup and access restrictions. The automat
 
 The default database is `~/.agent-postbox/postbox.sqlite`. Set POSTBOX_HOME to an absolute private directory to separate projects. All processes using the same mailbox need the same setting. Keep SQLite on a local disk. Stop all processes before backing up the directory or removing it.
 
-This is a single trust domain. Names route messages and limit the tools a session sees. Anyone with access to the files or permission to launch arbitrary server commands can assume another role. See [security and privacy](../SECURITY.md).
+Each role and name can make 120 MCP tool calls per calendar minute across processes sharing a mailbox. If you reach the limit, retry next minute.
+
+Use a single trusted account. Names route messages and limit the tools a session sees. Anyone with access to the files or permission to launch arbitrary server commands can assume another role. See [security and privacy](../SECURITY.md).
 
 ## Development
 

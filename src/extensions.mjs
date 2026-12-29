@@ -1,40 +1,21 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { EventsExtension, EventsError } from '@modelcontextprotocol/server/ext/events'
 import { TasksExtension } from '@modelcontextprotocol/server/ext/tasks'
 import { ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server'
+import { questionForm, readForms, supportsForms } from './forms.mjs'
 import { call } from './mailbox.mjs'
 
 export const textResult = value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] })
 const utc = value => value.replace(' ', 'T') + 'Z'
-
-// Only a local operator can define form prompts and allowed values.
-const choices = z.array(z.string().trim().min(1).max(120)).min(2).max(30)
-  .refine(values => new Set(values).size === values.length)
-const formSchema = z.record(z.string().min(1).max(300), choices)
-
-function readForms(folder) {
-  try {
-    return formSchema.parse(JSON.parse(readFileSync(join(folder, 'forms.json'), 'utf8')))
-  } catch (error) {
-    if (error.code === 'ENOENT') return {}
-    throw new Error('Invalid forms.json. Expected a map of questions to distinct choices.')
-  }
-}
-
-export function supportsForms(capabilities) {
-  const modes = capabilities?.elicitation
-  return modes != null && (modes.form != null || Object.keys(modes).length === 0)
-}
 
 // All processes reconstruct a task from the same journal. A retry with the same
 // sender and token reuses the original thread, form capability and handle.
 export function taskExtension({ db, folder, atomic }, tools, actor) {
   const approved = readForms(folder)
   const find = db.prepare(`
-    SELECT k.id AS taskId, f.questions, t.id, t.status, e.seq, e.message, e.kind, e.at, q.message AS question, q.at AS asked,
+    SELECT k.id AS taskId, f.questions, t.id, t.status, e.seq, e.message, e.kind, e.at,
+      q.message AS question, q.at AS asked,
       (SELECT at FROM events WHERE thread=t.id ORDER BY seq LIMIT 1) AS created
     FROM tasks k JOIN threads t ON k.thread=t.id
     LEFT JOIN task_forms f ON f.task=k.id
@@ -60,8 +41,7 @@ export function taskExtension({ db, folder, atomic }, tools, actor) {
       ttlMs: null, pollIntervalMs: 1000
     }
     const id = row.id
-    // The first question outside the approved list ends the wait. Freeze that result
-    // even if someone answers later through the ordinary mailbox tools.
+    // The first unapproved question ends the task. Later mail cannot change its result.
     if (row.asked) return {
       ...base, status: 'completed', lastUpdatedAt: utc(row.asked),
       result: textResult({ id, status: 'waiting', question: row.question })
@@ -72,22 +52,12 @@ export function taskExtension({ db, folder, atomic }, tools, actor) {
     }
     if (row.status === 'waiting') return {
       ...base, status: 'input_required', statusMessage: 'The worker needs your input.',
-      inputRequests: {
-        ['q' + row.seq]: {
-          method: 'elicitation/create',
-          params: {
-            mode: 'form', message: row.message,
-            requestedSchema: {
-              type: 'object', required: ['answer'],
-              properties: { answer: { type: 'string', title: 'Your answer', enum: options(row) } }
-            }
-          }
-        }
-      }
+      inputRequests: { ['q' + row.seq]: questionForm(row.message, options(row)) }
     }
-    return { ...base, status: 'working', statusMessage: row.kind === 'progress' ? row.message
-      : row.kind === 'answer' ? 'Answer saved.' : 'Request queued.' }
+    const statusMessage = { progress: row.message, answer: 'Answer saved.' }[row.kind] ?? 'Request queued.'
+    return { ...base, status: 'working', statusMessage }
   }
+
   function cancel(row) {
     if (!['working', 'input_required'].includes(snapshot(row).status)) return
     db.prepare("UPDATE threads SET status='cancelled' WHERE id=?").run(row.id)

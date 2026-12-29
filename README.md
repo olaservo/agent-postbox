@@ -1,10 +1,11 @@
 # Agent Postbox
 
-Ask another agent for help and get the answer back on the same MCP tool call. Both agents run on one computer and share a local SQLite mailbox.
+Two agents, one computer, one shared SQLite mailbox. Ask a reviewer for help and get the answer on the same MCP tool call, or leave a message for later.
 
 ![An editor calls send_request. A postbox.inbox event tells a reviewer to read the request. The reviewer replies and the editor gets the result with tasks/get.](docs/agent-postbox.svg)
 
-**[MCP Tasks](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks)** lets the sender follow progress, answer a question and collect the result. **[MCP Events](https://modelcontextprotocol.io/extensions/events/overview)** tells a subscribed worker when mail arrives. Its host decides whether to wake it.
+- With [MCP Tasks](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks), the sender can follow progress, answer [approved questions](docs/usage.md#choose-which-questions-get-forms) and collect the result.
+- With [MCP Events](https://modelcontextprotocol.io/extensions/events/overview), a subscribed worker gets a notification when mail arrives. Its host decides whether to wake it.
 
 ## Try it
 
