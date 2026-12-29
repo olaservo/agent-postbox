@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="330" viewBox="0 0 920 330" role="img" aria-labelledby="title desc">
+  <title id="title">Agent Postbox on one computer</title>
+  <desc id="desc">An editor sends a request to a local SQLite mailbox. A reviewer checks the inbox, reads the request and replies. The editor checks the reply later. Each side runs its own MCP server.</desc>
+  <style>
+    text { font-family: system-ui, sans-serif; fill: #f1f5f9; text-anchor: middle }
+    .role { font-size: 19px; font-weight: 600 }
+    .detail { font-size: 15px; fill: #c4cbd5 }
+    .tool { font: 16px ui-monospace, Consolas, monospace }
+    .blue { fill: #81b5ff }
+    .orange { fill: #ffad67 }
+    .drawing { fill: #171a20; stroke: #adb4bf; stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round }
+  </style>
+  <rect width="920" height="330" rx="16" fill="#15181d"/>
+  <text x="460" y="34" font-size="14" letter-spacing="2.2">ONE COMPUTER</text>
+  <path d="M44 29H347M573 29H876" stroke="#454b55"/>
+  <g class="drawing">
+    <g transform="matrix(1 .18 -.4 .85 80 72)">
+      <rect y="5" width="152" height="121" rx="8"/>
+      <rect width="152" height="121" rx="8"/>
+      <path d="M0 21H152M11 11h3m7 0h3m7 0h3"/>
+      <path d="M59 38h77M91 48h45" stroke="#81b5ff" stroke-width="5"/>
+      <path d="M16 65h82M16 75h54" stroke="#ffad67" stroke-width="5"/>
+      <rect x="11" y="91" width="130" height="21" rx="10"/>
+      <path d="M127 106v-10l-5 5m5-5 5 5" fill="none"/>
+    </g>
+    <g transform="translate(460 113)">
+      <path d="M-70 0v74a70 24 0 0 0 140 0V0"/>
+      <path d="M-70 37a70 24 0 0 0 140 0" fill="none"/>
+      <ellipse rx="70" ry="24"/>
+      <path d="M-33 -14h66v28h-66zM-33 -14 0 5 33 -14" fill="none" stroke="#81b5ff" stroke-width="3"/>
+      <circle cx="-44" cy="37" r="4.5" fill="#81b5ff" stroke="none"/>
+      <circle cx="-44" cy="74" r="4.5" fill="#ffad67" stroke="none"/>
+    </g>
+    <g transform="matrix(1 .18 -.4 .85 735 72)">
+      <rect y="5" width="152" height="121" rx="8"/>
+      <rect width="152" height="121" rx="8"/>
+      <path d="M0 21H152M11 11h3m7 0h3m7 0h3"/>
+      <path d="M17 35l9 7-9 7m20-7h81" stroke="#81b5ff" stroke-width="4" fill="none"/>
+      <path d="M17 67h116M17 81h96M17 95h63" stroke="#ffad67" stroke-width="4"/>
+    </g>
+  </g>
+  <g fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M237 123H372l-10-9m10 9-10 9M547 123H697l-10-9m10 9-10 9" stroke="#81b5ff"/>
+    <path d="M372 163H237l10-9m-10 9 10 9M681 163H547l10-9m-10 9 10 9" stroke="#ffad67"/>
+  </g>
+  <g class="tool">
+    <text class="blue tool" x="304" y="103">send_request</text>
+    <text class="blue tool" x="620" y="80">inbox</text>
+    <text class="blue tool" x="620" y="103">read_request</text>
+    <text class="orange tool" x="304" y="192">check_reply</text>
+    <text class="orange tool" x="615" y="192">reply</text>
+  </g>
+  <g class="role">
+    <text x="132" y="252">Editor</text>
+    <text x="460" y="252">SQLite mailbox</text>
+    <text x="787" y="252">Reviewer</text>
+  </g>
+  <g>
+    <text class="detail" x="132" y="278">Client MCP server</text>
+    <text class="detail" x="460" y="278">Stores the conversation</text>
+    <text class="detail" x="787" y="278">Worker MCP server</text>
+  </g>
+  <text class="blue tool" x="385" y="311">Request →</text>
+  <text class="orange tool" x="531" y="311">← Reply</text>
+</svg>

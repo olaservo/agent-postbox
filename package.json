@@ -1,0 +1,19 @@
+{
+  "name": "agent-postbox",
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  },
+  "engines": {
+    "node": ">=24.15"
+  },
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "demo": "node demo.mjs",
+    "plugin": "node build-plugin.mjs"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "agent-postbox",
+  "version": "0.1.0",
+  "description": "Send work to named agents and pick up questions, progress and replies across sessions.",
+  "interface": {
+    "displayName": "Agent Postbox",
+    "shortDescription": "Exchange requests and replies with another agent",
+    "category": "Productivity"
+  },
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills/"
+}
