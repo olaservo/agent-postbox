@@ -20,6 +20,8 @@ npm run demo
 
 An editor asks a reviewer to check a release time. Watch the task pause for “Stable or preview?” and finish with the corrected time. Run `npm run demo -- --wire` to see the JSON-RPC messages.
 
+See the [live model traces](https://huggingface.co/datasets/olaservo/agent-postbox-traces) for exchanges between Codex, Claude Code and fast-agent, including two rounds of clarification on one task.
+
 ## Connect your agents
 
 Start with the [Codex sender plugin](docs/usage.md#install-the-sender-plugin-in-codex) and [a worker](docs/usage.md#connect-a-worker-or-another-mcp-client). To leave mail for an offline worker, set `queueOnly: true`. Clients without the extensions can [exchange messages with ordinary tools](docs/usage.md#exchange-messages-in-a-terminal).

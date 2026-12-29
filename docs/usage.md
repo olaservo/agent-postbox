@@ -1,6 +1,6 @@
 # Using Agent Postbox
 
-Follow the [quick start](../README.md#quick-start) first. Run the commands below from the repository root.
+Follow the [quick start](../README.md#try-it) first. Run the commands below from the repository root.
 
 ## Follow one request
 
